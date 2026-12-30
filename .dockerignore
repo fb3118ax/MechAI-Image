@@ -1,0 +1,10 @@
+.env
+.env.*
+frontend/
+images/
+*.pdf
+.git
+__pycache__/
+mechai_cache_db/
+SETUP.md
+deploy.ps1
