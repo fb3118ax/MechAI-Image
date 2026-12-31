@@ -84,10 +84,14 @@ def image_attach(state):
     candidates = _candidates(state["retrieved_chunks"], state["query"])
     if not candidates:
         return {"images": [], "image_legend": ""}
-    picked = _rank(state["query"], candidates)
+    subject = state.get("image_query") or state["query"]
+    picked = _rank(subject, candidates)
     # A labelled diagram under a matching heading is the overview: show it first.
-    overview = {img["file"] for img in _heading_matches(state["query"]) if img.get("legend")}
-    picked.sort(key=lambda c: c["file"] not in overview)
+    # Decided in code, so the ranking model cannot drop it.
+    labelled = [img for img in _heading_matches(subject) if img.get("legend")]
+    if labelled:
+        overview = max(labelled, key=lambda img: len(img["legend"]))
+        picked = [overview] + [c for c in picked if c["file"] != overview["file"]]
     picked = picked[:IMAGE_MAX_RESULTS]
     # Only the first image's legend goes to the answer, so numbers are unambiguous.
     legend = picked[0].get("legend", "") if picked else ""

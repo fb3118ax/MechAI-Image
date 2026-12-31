@@ -24,3 +24,4 @@ class AgentState(TypedDict):
     wants_image: bool
     images: list[str]
     image_legend: str
+    image_query: str

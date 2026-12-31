@@ -20,8 +20,9 @@ def image_intent(state):
         return {"wants_image": False}
     topic = state.get("current_topic", "").removeprefix("Show me images for: ")
     if is_context_free(query) and topic:
-        return {"wants_image": True, "query": f"Show me images for: {topic}"}
-    return {"wants_image": True}
+        rewritten = f"Show me images for: {topic}"
+        return {"wants_image": True, "query": rewritten, "image_query": rewritten}
+    return {"wants_image": True, "image_query": query}
 
 
 def route_after_input_guard(state):
