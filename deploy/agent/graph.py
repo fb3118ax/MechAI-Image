@@ -103,9 +103,9 @@ graph.add_conditional_edges(
 graph.add_edge('query_expansion',  'text_retriever')
 graph.add_edge('text_retriever',   'confidence')
 graph.add_edge('unknown_handler',  END)
-graph.add_edge('confidence',       'conversation')
-graph.add_edge('conversation',     'image_attach')
-graph.add_edge('image_attach',     'output_guardrail')
+graph.add_edge('confidence',       'image_attach')
+graph.add_edge('image_attach',     'conversation')
+graph.add_edge('conversation',     'output_guardrail')
 graph.add_edge('output_guardrail', END)
 
 app = graph.compile()

@@ -37,8 +37,7 @@ def _is_near_duplicate(content, selected_contents):
 
 
 def text_retriever(state):
-    seen_contents = set()
-    candidates = []
+    best = {}  # chunk text -> its best (lowest distance) hit across query variations
     all_queries = [state["query"]] + state["query_variations"]
 
     for query in all_queries:
@@ -49,9 +48,10 @@ def text_retriever(state):
             if len(content.strip()) < MIN_CHUNK_CHARS:
                 continue
             dedup_key = content.strip().lower()
-            if dedup_key not in seen_contents:
-                seen_contents.add(dedup_key)
-                candidates.append({"content": content, "metadata": doc.metadata, "score": score})
+            if dedup_key not in best or score < best[dedup_key]["score"]:
+                best[dedup_key] = {"content": content, "metadata": doc.metadata, "score": score}
+
+    candidates = list(best.values())
 
     # Optionally rerank candidates with a cross-encoder (query, chunk) scorer.
     # If available, score each pair and sort by that score (higher = better).

@@ -1,3 +1,4 @@
+import json
 import re
 
 import tiktoken
@@ -31,6 +32,30 @@ UNSUPPORTED_RESPONSE_PATTERNS = (
     "couldn't find relevant information",
     "no relevant content",
 )
+
+
+# The model must declare whether the manual text supports its answer.
+ANSWER_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "manual_answer",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "answer": {"type": "string"},
+                "grounded": {
+                    "type": "boolean",
+                    "description": "true only if every factual claim in the answer is stated in the "
+                                   "manual context. false if any claim comes from general knowledge "
+                                   "or the context does not answer the question.",
+                },
+            },
+            "required": ["answer", "grounded"],
+            "additionalProperties": False,
+        },
+    },
+}
 
 
 def conversation(state):
@@ -104,6 +129,14 @@ def conversation(state):
             "images; describe the item from the manual context."
         )
 
+    legend = state.get("image_legend") if state.get("wants_image") else ""
+    if legend:
+        context += f"\n\nNumbered legend of the first image shown:\n{legend}"
+        system_prompt += (
+            "\n\nList every numbered item of the image legend, in order, with its number. "
+            "The word limit does not apply to that list."
+        )
+
     # "Show me X" makes the model reply that it has no pictures.
     question = state["query"]
     if state.get("wants_image"):
@@ -119,6 +152,7 @@ def conversation(state):
 
     response = client.chat.completions.create(
         model=LLM_MODEL,
+        response_format=ANSWER_FORMAT,
         messages=[
             {"role": "system", "content": system_prompt},
             *[{"role": "user" if isinstance(m, HumanMessage) else "assistant", "content": m.content}
@@ -127,11 +161,16 @@ def conversation(state):
         ]
     )
 
-    answer = response.choices[0].message.content.strip()
+    try:
+        reply = json.loads(response.choices[0].message.content)
+        answer, supported = reply["answer"].strip(), reply["grounded"] is True
+    except (TypeError, ValueError, KeyError):
+        answer, supported = "", False
 
     lower_answer = answer.lower()
-    if answer.startswith(UNGROUNDED_TAG):
-        answer = answer[len(UNGROUNDED_TAG):].strip()
+    if not supported or answer.startswith(UNGROUNDED_TAG):
+        # Never show an answer the manual does not support.
+        answer = NO_MATCH_MESSAGE.get(user_type, NO_MATCH_MESSAGE["owner"])
         grounded = False
     elif any(pattern in lower_answer for pattern in UNSUPPORTED_RESPONSE_PATTERNS):
         grounded = False

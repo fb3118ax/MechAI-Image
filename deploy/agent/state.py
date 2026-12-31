@@ -23,3 +23,4 @@ class AgentState(TypedDict):
     grounded: bool
     wants_image: bool
     images: list[str]
+    image_legend: str

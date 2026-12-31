@@ -80,9 +80,15 @@ def _rank(query, candidates):
 
 def image_attach(state):
     if not state.get("wants_image") or not state.get("retrieved_chunks"):
-        return {"images": []}
+        return {"images": [], "image_legend": ""}
     candidates = _candidates(state["retrieved_chunks"], state["query"])
     if not candidates:
-        return {"images": []}
-    picked = _rank(state["query"], candidates)[:IMAGE_MAX_RESULTS]
-    return {"images": [f"{IMAGE_BASE_URL}/{c['file']}" for c in picked]}
+        return {"images": [], "image_legend": ""}
+    picked = _rank(state["query"], candidates)
+    # A labelled diagram under a matching heading is the overview: show it first.
+    overview = {img["file"] for img in _heading_matches(state["query"]) if img.get("legend")}
+    picked.sort(key=lambda c: c["file"] not in overview)
+    picked = picked[:IMAGE_MAX_RESULTS]
+    # Only the first image's legend goes to the answer, so numbers are unambiguous.
+    legend = picked[0].get("legend", "") if picked else ""
+    return {"images": [f"{IMAGE_BASE_URL}/{c['file']}" for c in picked], "image_legend": legend}
