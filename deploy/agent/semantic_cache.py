@@ -54,6 +54,9 @@ def check_cache(state: AgentState) -> AgentState:
     query = state["query"]
     user_type = state.get("user_type", "owner")
 
+    if state.get("conversation_history"):
+        return {"cache_hit": False}
+
     try:
         vector = _embed(_cache_key_text(query, user_type))
         results = _collection.query(

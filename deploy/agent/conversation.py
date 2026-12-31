@@ -3,6 +3,7 @@ import re
 
 import tiktoken
 from langchain_core.messages import AIMessage, HumanMessage
+from agent.legend import format_legend
 from config.settings import client, LLM_MODEL, CONFIDENCE_THRESHOLD, OWNER_MAX_WORDS, TOKEN_LIMIT
 
 enc = tiktoken.encoding_for_model("gpt-4o")
@@ -132,11 +133,6 @@ def conversation(state):
     legend = state.get("image_legend") if state.get("wants_image") else ""
     if legend:
         context += f"\n\nNumbered legend of the first image shown:\n{legend}"
-        system_prompt += (
-            "\n\nList every numbered item of the image legend, in order, with its number. "
-            "The word limit does not apply to that list."
-        )
-
     # "Show me X" makes the model reply that it has no pictures.
     question = state["query"]
     if state.get("wants_image"):
@@ -182,6 +178,9 @@ def conversation(state):
         grounded = False
     else:
         grounded = True
+
+    if grounded and legend:
+        answer += format_legend(legend)
 
     new_topic = state["query"]
     return {

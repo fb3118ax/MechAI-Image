@@ -8,6 +8,7 @@ import logging
 import re
 from pathlib import Path
 
+from agent.legend import parse_legend
 from config.settings import client, LLM_MODEL, IMAGE_BASE_URL, IMAGE_MAX_RESULTS
 
 _MANIFEST_PATH = Path(__file__).resolve().parent.parent / "image_manifest.json"
@@ -58,6 +59,18 @@ def _candidates(chunks, query):
     return list(found.values())
 
 
+_QUESTION = {"what", "do", "does", "how", "where", "is", "are", "i", "my", "to", "for", "show"}
+
+
+def _legend_match(query, candidates):
+    """A labelled diagram with one numbered item naming everything that was asked about."""
+    words = set(re.findall(r"[a-z]+", query.lower())) - _FILLER - _QUESTION
+    hits = [c for c in candidates
+            if words and any(words <= set(re.findall(r"[a-z]+", title.lower()))
+                             for title in parse_legend(c.get("legend", "")).values())]
+    return [max(hits, key=lambda c: len(c["legend"]))] if hits else []
+
+
 def _rank(query, candidates):
     listing = "\n".join(
         f"{i}: [{' / '.join(HEADINGS.get(c['file'].split('_')[1], []))}] {c['caption'][:600]}"
@@ -65,7 +78,8 @@ def _rank(query, candidates):
     prompt = (f'User question: "{query}"\n\nNumbered captions of manual images:\n{listing}\n\n'
               "Return ONLY a JSON array of the numbers of images that show what the user asked "
               "to see, most relevant first. If they name a part in general, put the labelled "
-              "overview diagram of that part first. Return [] if none do.")
+              "overview diagram of that part first. For a how-to question, include images "
+              "of the controls or steps involved. Return [] if none do.")
     try:
         reply = client.chat.completions.create(
             model=LLM_MODEL, timeout=30, messages=[{"role": "user", "content": prompt}])
@@ -82,16 +96,22 @@ def image_attach(state):
     if not state.get("wants_image") or not state.get("retrieved_chunks"):
         return {"images": [], "image_legend": ""}
     candidates = _candidates(state["retrieved_chunks"], state["query"])
-    if not candidates:
-        return {"images": [], "image_legend": ""}
     subject = state.get("image_query") or state["query"]
-    picked = _rank(subject, candidates)
+    picked = _rank(subject, candidates) if candidates else []
     # A labelled diagram under a matching heading is the overview: show it first.
     # Decided in code, so the ranking model cannot drop it.
     labelled = [img for img in _heading_matches(subject) if img.get("legend")]
     if labelled:
         overview = max(labelled, key=lambda img: len(img["legend"]))
         picked = [overview] + [c for c in picked if c["file"] != overview["file"]]
+    # The user asked to see something: fall back to the best retrieved page with images.
+    if not picked:
+        picked = _legend_match(subject, candidates)
+    if not picked:
+        for chunk in state["retrieved_chunks"]:
+            picked = MANIFEST.get(str(chunk["metadata"].get("page_number")), [])[:2]
+            if picked:
+                break
     picked = picked[:IMAGE_MAX_RESULTS]
     # Only the first image's legend goes to the answer, so numbers are unambiguous.
     legend = picked[0].get("legend", "") if picked else ""

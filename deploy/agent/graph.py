@@ -10,6 +10,7 @@ from agent.output_guardrail import output_guardrail
 from agent.alias_expansion import alias_expansion
 from agent.query_expansion import query_expansion
 from agent.semantic_cache import check_cache
+from agent.legend import asks_legend_item, legend_lookup
 from agent.image_attach import image_attach, wants_image, is_context_free
 
 
@@ -27,6 +28,8 @@ def image_intent(state):
 
 def route_after_input_guard(state):
     if state["guardrail_status"] == "pass":
+        if asks_legend_item(state["query"], state["conversation_history"]):
+            return "legend_lookup"
         return "image_intent"
     return "blocked_input"
 
@@ -52,6 +55,8 @@ def route_intent(state):
 graph = StateGraph(AgentState)
 graph.add_node('input_guardrail',  input_guardrail)
 graph.add_node('image_intent',     image_intent)
+graph.add_node('legend_lookup',    legend_lookup)
+graph.add_edge('legend_lookup',    END)
 graph.add_node('image_attach',     image_attach)
 graph.add_node('check_cache',      check_cache)
 graph.add_node('alias_expansion',  alias_expansion)
@@ -71,6 +76,7 @@ graph.add_conditional_edges(
     {
         "blocked_input":  END,
         "image_intent":   "image_intent",
+        "legend_lookup":  "legend_lookup",
     }
 )
 

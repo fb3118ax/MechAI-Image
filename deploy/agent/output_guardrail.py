@@ -35,7 +35,8 @@ def output_guardrail(state):
         }
 
     else:
-        if not state.get("cache_hit") and not state.get("wants_image"):
+        first_turn = len(state["conversation_history"]) <= 2
+        if first_turn and not state.get("cache_hit") and not state.get("wants_image"):
             write_cache({**state, "final_response": response})
         return {
             "guardrail_status":   "pass",

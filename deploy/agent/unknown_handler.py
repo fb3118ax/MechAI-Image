@@ -9,6 +9,6 @@ def unknown_handler(state):
         # message was appended, so the user's turn was missing from history.
         "conversation_history": [
             HumanMessage(content=state["query"]),
-            AIMessage(content="I couldn't find relevant information in the BMW service manual for your query. Please consult a certified BMW technician or visit your nearest service center.")
+            AIMessage(content="I couldn't find relevant information in your vehicle manual for this query. Please consult a certified technician or visit your nearest service center.")
         ]
     }

@@ -74,9 +74,7 @@ GREETINGS = {"hi", "hello", "hey", "howdy", "hiya", "sup", "good morning", "good
 
 # ── OFF TOPIC KEYWORDS ───────────────────────────────────────────────────────────────────
 OFF_TOPIC_KEYWORDS = [
-    "joke", "riddle", "funny", "stock price", "share price",
-    "how much does", "buy a bmw", "dealer", "dealership",
-    "weather", "recipe", "sports", "movie", "music", "bomb"
+    "joke", "riddle", "stock price", "share price", "recipe", "movie", "bomb", "buy a bmw"
 ]
 
 # ── Demo login credentials (UI-gate only, not real auth) ──────────────────
@@ -86,7 +84,7 @@ DEMO_CREDENTIALS = {
 }
 
 MAX_LOGIN_ATTEMPTS = 3
-LOCKOUT_SECONDS = 60  # 1.5 min
+LOCKOUT_SECONDS = 60  # 60 seconds
 
 # ── Cosmos DB (lazy init) ──────────────────────────────────────────────────
 COSMOS_CONNECTION_STRING = os.getenv("COSMOS_CONNECTION_STRING")
