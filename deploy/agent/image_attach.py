@@ -12,6 +12,8 @@ from config.settings import client, LLM_MODEL, IMAGE_BASE_URL, IMAGE_MAX_RESULTS
 
 _MANIFEST_PATH = Path(__file__).resolve().parent.parent / "image_manifest.json"
 MANIFEST = json.loads(_MANIFEST_PATH.read_text(encoding="utf-8"))
+# Section headings of pages that hold a labelled diagram.
+HEADINGS = json.loads(_MANIFEST_PATH.with_name("image_headings.json").read_text(encoding="utf-8"))
 
 _WANTS = re.compile(r"\b(images?|pictures?|photos?|diagrams?|illustrations?|show me|looks? like)\b", re.I)
 _FILLER = {"show", "me", "the", "a", "an", "of", "it", "that", "this", "please", "can", "you",
@@ -29,10 +31,21 @@ def is_context_free(query: str) -> bool:
     return bool(words) and set(words) <= _FILLER
 
 
-def _candidates(chunks):
+def _heading_matches(query):
+    """Labelled diagrams under a heading that names what was asked for,
+    even when text retrieval landed on other pages."""
+    words = set(re.findall(r"[a-z]+", query.lower())) - _FILLER
+    if not words:
+        return []
+    return [img for page, headings in HEADINGS.items()
+            if any(words <= set(re.findall(r"[a-z]+", h.lower())) for h in headings)
+            for img in MANIFEST[page] if img["type"] == "reference_diagram"]
+
+
+def _candidates(chunks, query):
     pages = [c["metadata"].get("page_number") for c in chunks]
     pages = [p for p in pages if p is not None]
-    found = {}
+    found = {img["file"]: img for img in _heading_matches(query)}
     for page in pages:
         for img in MANIFEST.get(str(page), []):
             found[img["file"]] = img
@@ -46,10 +59,13 @@ def _candidates(chunks):
 
 
 def _rank(query, candidates):
-    listing = "\n".join(f"{i}: {c['caption'][:600]}" for i, c in enumerate(candidates))
+    listing = "\n".join(
+        f"{i}: [{' / '.join(HEADINGS.get(c['file'].split('_')[1], []))}] {c['caption'][:600]}"
+        for i, c in enumerate(candidates))
     prompt = (f'User question: "{query}"\n\nNumbered captions of manual images:\n{listing}\n\n'
               "Return ONLY a JSON array of the numbers of images that show what the user asked "
-              "to see, most relevant first. Return [] if none do.")
+              "to see, most relevant first. If they name a part in general, put the labelled "
+              "overview diagram of that part first. Return [] if none do.")
     try:
         reply = client.chat.completions.create(
             model=LLM_MODEL, timeout=30, messages=[{"role": "user", "content": prompt}])
@@ -65,7 +81,7 @@ def _rank(query, candidates):
 def image_attach(state):
     if not state.get("wants_image") or not state.get("retrieved_chunks"):
         return {"images": []}
-    candidates = _candidates(state["retrieved_chunks"])
+    candidates = _candidates(state["retrieved_chunks"], state["query"])
     if not candidates:
         return {"images": []}
     picked = _rank(state["query"], candidates)[:IMAGE_MAX_RESULTS]

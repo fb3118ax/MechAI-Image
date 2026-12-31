@@ -1,3 +1,5 @@
+import re
+
 import tiktoken
 from langchain_core.messages import AIMessage, HumanMessage
 from config.settings import client, LLM_MODEL, CONFIDENCE_THRESHOLD, OWNER_MAX_WORDS, TOKEN_LIMIT
@@ -102,6 +104,11 @@ def conversation(state):
             "images; describe the item from the manual context."
         )
 
+    # "Show me X" makes the model reply that it has no pictures.
+    question = state["query"]
+    if state.get("wants_image"):
+        question = re.sub(r"(?i)\bshow me\b", "Describe", question)
+
     history_text = " ".join([m.content for m in state["conversation_history"]])
     total_tokens = count_tokens(system_prompt + history_text + context + state["query"])
     history = state["conversation_history"]
@@ -116,7 +123,7 @@ def conversation(state):
             {"role": "system", "content": system_prompt},
             *[{"role": "user" if isinstance(m, HumanMessage) else "assistant", "content": m.content}
               for m in history],
-            {"role": "user", "content": f"{state['query']}\n\nContext:\n{context}"}
+            {"role": "user", "content": f"{question}\n\nContext:\n{context}"}
         ]
     )
 
